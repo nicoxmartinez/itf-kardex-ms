@@ -2,4 +2,7 @@ module itf-kardex-ms
 
 go 1.27.3
 
-require github.com/joho/godotenv v1.5.1
+require (
+	github.com/joho/godotenv v1.5.1
+	github.com/rabbitmq/amqp091-go v1.17.0
+)

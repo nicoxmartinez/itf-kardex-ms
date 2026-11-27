@@ -15,9 +15,11 @@ func main() {
 	if err != nil {
 		log.Fatal("Error en cargar las variables de entorno")
 	}
+	// Leer las colas de mensaje en RabbitMQ
+	routers.SetQueue()
 	appEnv := os.Getenv("APP_ENV")
 	port := os.Getenv("PORT_APP")
-	//Iniciar el server
 	fmt.Printf("Servidor iniciado en el puerto: %s / entorno: %s\n", port, appEnv)
+	//Iniciar el server
 	routers.SetServer(port)
 }
