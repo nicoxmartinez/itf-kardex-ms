@@ -2,25 +2,20 @@ package routers
 
 import (
 	"itf-kardex-ms/handlers"
+	"log"
 	"net/http"
-	"strings"
-	"time"
 )
 
-func SetServer(port string) error {
-	addr := port
-	if !strings.HasPrefix(addr, ":") {
-		addr = ":" + addr
+func SetServer(port string) {
+	addr := ":" + port
+
+	// Enpoint para el checkeo de salud del servidor
+	http.HandleFunc("/kardex/api/health", CORS(handlers.HealthHandler))
+	// Endpoint para enviar un mensaje a la cola de RabbitMQ
+	http.HandleFunc("POST /kardex/api/send/{queue}", CORS(handlers.EnviarMensajeQueue))
+
+	// Inicia un servidor HTTP en una dirección TCP
+	if err := http.ListenAndServe(addr, nil); err != nil {
+		log.Fatalf("Error en http.ListenAndServe (%s): %v", addr, err)
 	}
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", handlers.HealthHandler)
-
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
-	return server.ListenAndServe()
 }

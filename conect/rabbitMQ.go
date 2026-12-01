@@ -1,8 +1,10 @@
 package conect
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -18,7 +20,7 @@ func ConnectRabbitMQ() (*RabbitConnection, error) {
 
 	conn, err := amqp.Dial(amqpURL)
 	if err != nil {
-		return nil, fmt.Errorf("error conectando a RabbitMQ (%s:%s): %w", err)
+		return nil, fmt.Errorf("error conectando a RabbitMQ (%s)", err)
 	}
 
 	return &RabbitConnection{Conn: conn}, nil
@@ -63,11 +65,11 @@ func (r *RabbitConnection) Subscribe(destination string, handler func(err error,
 
 	_, err = channel.QueueDeclare(
 		destination,
-		true,  // durable
-		false, // delete when unused
-		false, // exclusive
-		false, // no-wait
-		nil,   // arguments
+		true,
+		false, // mensaje fue procesado y lo elimina
+		false,
+		false,
+		nil,
 	)
 	if err != nil {
 		return err
@@ -76,7 +78,7 @@ func (r *RabbitConnection) Subscribe(destination string, handler func(err error,
 	msgs, err := channel.Consume(
 		destination,
 		"",
-		true, // auto-ack
+		true, // mensaje fue procesado y lo elimina
 		false,
 		false,
 		false,
@@ -95,5 +97,56 @@ func (r *RabbitConnection) Subscribe(destination string, handler func(err error,
 	}()
 
 	<-done
+	return nil
+}
+
+// Publish declara la cola si no existe y publica un mensaje en ella.
+func (r *RabbitConnection) Publish(queueName string, body []byte, contentType string) error {
+	if r == nil || r.Conn == nil {
+		return fmt.Errorf("la conexión a RabbitMQ es nula")
+	}
+
+	ch, err := r.OpenChannel()
+	if err != nil {
+		return err
+	}
+	defer ch.Close()
+
+	_, err = ch.QueueDeclare(
+		queueName,
+		true,
+		false, // mensaje fue procesado y lo elimina
+		false,
+		false,
+		nil,
+	)
+	if err != nil {
+		return fmt.Errorf("error declarando cola %s: %w", queueName, err)
+	}
+
+	if contentType == "" {
+		contentType = "application/xml"
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	err = ch.PublishWithContext(
+		ctx,
+		"",        // exchange por defecto
+		queueName, // routing key = nombre de la cola
+		false,
+		false,
+		amqp.Publishing{
+			ContentType:  contentType,
+			DeliveryMode: amqp.Persistent,
+			Timestamp:    time.Now().UTC(),
+			Body:         body,
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("error publicando en cola %s: %w", queueName, err)
+	}
+
 	return nil
 }
